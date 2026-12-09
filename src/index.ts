@@ -1,0 +1,52 @@
+import "dotenv/config";
+import express, { Request, Response } from "express";
+import cors from "cors";
+import session from "express-session";
+import MongoStore from "connect-mongo";
+import { dbConnection } from "@/db";
+import passport from "@/modules/auth/passport";
+import authRouter from "@/modules/auth/auth.routes";
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const mongoUrl = process.env.MONGODB_URL || process.env.DB_URL;
+
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    credentials: true,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "dev-session-secret",
+    resave: false,
+    saveUninitialized: false,
+    store: mongoUrl ? MongoStore.create({ mongoUrl }) : undefined,
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 1000 * 60 * 60 * 24 * 7,
+    },
+  })
+);
+
+app.use(passport.initialize());
+app.use(passport.session());
+
+app.use("/auth", authRouter);
+
+app.get("/", async (_req: Request, res: Response) => {
+  res.json({ message: "server is up" });
+});
+
+dbConnection().then(() => {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+});
