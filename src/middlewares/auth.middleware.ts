@@ -7,7 +7,7 @@ export async function authMiddleware(
   next: NextFunction
 ) {
   try {
-    if (req.user) {
+    if (req.isAuthenticated?.()) {
       return next();
     }
 
@@ -27,7 +27,7 @@ export async function authMiddleware(
       return res.status(401).json({ message: "Invalid token" });
     }
 
-    (req as any).user = user;
+    req.user = user;
     next();
   } catch (error) {
     next(error);

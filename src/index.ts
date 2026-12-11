@@ -6,6 +6,7 @@ import MongoStore from "connect-mongo";
 import { dbConnection } from "@/db";
 import passport from "@/modules/auth/passport";
 import authRouter from "@/modules/auth/auth.routes";
+import { redis } from "@/redis";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -23,7 +24,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "dev-session-secret",
+    secret: process.env.COOKIE_KEY || process.env.SESSION_SECRET || "dev-session-secret",
     resave: false,
     saveUninitialized: false,
     store: mongoUrl ? MongoStore.create({ mongoUrl }) : undefined,
@@ -45,8 +46,16 @@ app.get("/", async (_req: Request, res: Response) => {
   res.json({ message: "server is up" });
 });
 
-dbConnection().then(() => {
+async function bootstrap() {
+  await dbConnection();
+  try {
+    await redis.connect();
+  } catch (error) {
+    console.error("Redis connection failed, continuing without cache:", error);
+  }
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
-});
+}
+
+bootstrap();
