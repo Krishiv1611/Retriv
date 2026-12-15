@@ -5,6 +5,16 @@ import { clearAccessToken, updateUser } from "@/modules/auth/userService";
 
 const router = Router();
 
+function sanitizeUser(user: Express.User) {
+  const maybeDoc: Express.User & { toObject?: () => Express.User } = user;
+  const raw =
+    typeof maybeDoc.toObject === "function"
+      ? maybeDoc.toObject()
+      : { ...user };
+  const { googleAccessToken: _at, googleRefreshToken: _rt, ...safeUser } = raw;
+  return safeUser;
+}
+
 router.get(
   "/google",
   passport.authenticate("google", { scope: ["profile", "email"] })
@@ -21,7 +31,10 @@ router.get(
 );
 
 router.get("/me", authMiddleware, (req: Request, res: Response) => {
-  return res.status(200).json(req.user);
+  if (!req.user) {
+    return res.status(401).json({ message: "Not authenticated" });
+  }
+  return res.status(200).json(sanitizeUser(req.user));
 });
 
 router.patch(
@@ -54,7 +67,7 @@ router.patch(
         return res.status(404).json({ message: "User not found" });
       }
 
-      return res.status(200).json(updatedUser);
+      return res.status(200).json(sanitizeUser(updatedUser));
     } catch (error) {
       next(error);
     }

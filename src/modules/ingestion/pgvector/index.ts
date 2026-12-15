@@ -1,10 +1,15 @@
 import { PGVectorStore, type PGVectorStoreArgs } from "@langchain/pgvector";
 import type { EmbeddingsInterface } from "@langchain/core/embeddings";
+import {
+  createGeminiEmbeddings,
+  GEMINI_EMBEDDING_DIMENSIONS,
+} from "@/modules/embeddings";
 
 let initPromise: Promise<PGVectorStore> | null = null;
 
 export function initPGVector(
-  embeddings: EmbeddingsInterface
+  embeddings: EmbeddingsInterface = createGeminiEmbeddings(),
+  dimensions: number = GEMINI_EMBEDDING_DIMENSIONS
 ): Promise<PGVectorStore> {
   if (initPromise) {
     return initPromise;
@@ -13,13 +18,13 @@ export function initPGVector(
   const connectionString =
     process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
 
-  if (!connectionString) { 
+  if (!connectionString) {
     throw new Error(
       "DATABASE_URL (or NEON_DATABASE_URL) is not defined in environment variables."
     );
   }
 
-  const config: PGVectorStoreArgs = {
+  const config: PGVectorStoreArgs & { dimensions?: number } = {
     postgresConnectionOptions: {
       connectionString,
       ssl: { rejectUnauthorized: false },
@@ -35,6 +40,7 @@ export function initPGVector(
       metadataColumnName: "metadata",
     },
     distanceStrategy: "cosine",
+    dimensions,
   };
 
   const promise = PGVectorStore.initialize(embeddings, config).catch(

@@ -2,11 +2,11 @@ import mongoose, { Schema } from "mongoose";
 
 const userSchema = new Schema(
   {
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     image: { type: String },
     googleId: { type: String, required: true, unique: true },
-    googleAccessToken: { type: String },
+    googleAccessToken: { type: String, index: true },
     googleRefreshToken: { type: String },
   },
   { timestamps: true }
