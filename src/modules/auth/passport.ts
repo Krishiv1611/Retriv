@@ -1,6 +1,6 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
-import { createUser, findByUserId } from "@/modules/auth/userService";
+import { createUser, findByUserId } from "@/modules/controllers/user.controller";
 import type { GoogleUserType } from "@/types/user-types";
 
 passport.use(

@@ -5,7 +5,9 @@ import session from "express-session";
 import MongoStore from "connect-mongo";
 import { dbConnection } from "@/db";
 import passport from "@/modules/auth/passport";
-import authRouter from "@/modules/auth/auth.routes";
+import authRouter from "@/modules/routes/auth.routes";
+import projectRouter from "@/modules/routes/project.routes";
+import docRouter from "@/modules/routes/doc.routes";
 import { redis } from "@/redis";
 
 const app = express();
@@ -41,6 +43,8 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 app.use("/auth", authRouter);
+app.use("/projects", projectRouter);
+app.use("/docs", docRouter);
 
 app.get("/", async (_req: Request, res: Response) => {
   res.json({ message: "server is up" });

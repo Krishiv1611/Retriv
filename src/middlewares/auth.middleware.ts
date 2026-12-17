@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { findByAccessToken } from "@/modules/auth/userService";
+import { findByAccessToken } from "@/modules/controllers/user.controller";
 
 export async function authMiddleware(
   req: Request,

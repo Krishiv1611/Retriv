@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import passport from "@/modules/auth/passport";
 import { authMiddleware } from "@/middlewares/auth.middleware";
-import { clearAccessToken, updateUser } from "@/modules/auth/userService";
+import { clearAccessToken, updateUser } from "@/modules/controllers/user.controller";
 
 const router = Router();
 
