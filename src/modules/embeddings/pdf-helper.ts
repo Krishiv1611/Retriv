@@ -5,7 +5,7 @@ import { Document } from "@langchain/core/documents";
 import type * as PdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs" with {
   "resolution-mode": "import",
 };
-import { readImageTool } from "@/modules/tools/readImageTool";
+import { readImageTool } from "@/modules/tools/image/readImageTool";
 
 interface ExtractedImage {
   pageNum: number;

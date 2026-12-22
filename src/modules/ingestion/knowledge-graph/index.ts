@@ -3,6 +3,32 @@ import { Neo4jGraph, type Neo4jGraphConfig } from "@langchain/neo4j";
 let graphInstance: Neo4jGraph | null = null;
 let initPromise: Promise<Neo4jGraph> | null = null;
 
+export function normalizeText(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+export function normalizeNodeId(value: string): string {
+  return normalizeText(value).toLowerCase();
+}
+
+export function sanitizeCypherIdentifier(
+  value: string,
+  fallback: string
+): string {
+  const cleaned = value
+    .trim()
+    .replace(/[^a-zA-Z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (!cleaned) return fallback;
+  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
+}
+
+export function buildTenantLabel(userId: string, projectId: string): string {
+  const safeUserId = sanitizeCypherIdentifier(userId, "user");
+  const safeProjectId = sanitizeCypherIdentifier(projectId, "project");
+  return `User_${safeUserId}_Project_${safeProjectId}`;
+}
+
 export function initKnowledgeGraph(): Promise<Neo4jGraph> {
   if (initPromise) {
     return initPromise;

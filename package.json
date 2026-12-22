@@ -15,6 +15,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@agendajs/mongo-backend": "^4.0.6",
     "@grpc/grpc-js": "^1.14.4",
     "@grpc/proto-loader": "^0.8.1",
     "@langchain/classic": "^1.0.66",
@@ -26,6 +27,7 @@
     "@langchain/openai": "^1.8.8",
     "@langchain/pgvector": "^0.1.0",
     "@langchain/textsplitters": "^1.0.2",
+    "agenda": "^6.2.9",
     "cheerio": "^1.2.0",
     "connect-mongo": "^6.0.0",
     "cors": "^2.8.6",

@@ -1,7 +1,13 @@
 import { Document } from "@langchain/core/documents";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { z } from "zod";
-import { queryKnowledgeGraph } from "@/modules/ingestion/knowledge-graph";
+import {
+  buildTenantLabel,
+  normalizeNodeId,
+  normalizeText,
+  queryKnowledgeGraph,
+  sanitizeCypherIdentifier,
+} from "@/modules/ingestion/knowledge-graph";
 import { knGraphPrompt } from "@/modules/ingestion/knowledge-graph/prompt";
 import { getGeminiLLM } from "@/modules/llm";
 
@@ -44,23 +50,6 @@ export interface KnowledgeGraphStats {
   relationshipsMerged: number;
 }
 
-function normalizeText(value: string): string {
-  return value.trim().replace(/\s+/g, " ");
-}
-
-function normalizeNodeId(value: string): string {
-  return normalizeText(value).toLowerCase();
-}
-
-function sanitizeCypherIdentifier(value: string, fallback: string): string {
-  const cleaned = value
-    .trim()
-    .replace(/[^a-zA-Z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  if (!cleaned) return fallback;
-  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
-}
-
 export async function generateKnowledgeGraph({
   rawDocs,
   userId,
@@ -71,9 +60,7 @@ export async function generateKnowledgeGraph({
     return { chunksProcessed: 0, nodesMerged: 0, relationshipsMerged: 0 };
   }
 
-  const safeUserId = sanitizeCypherIdentifier(userId, "user");
-  const safeProjectId = sanitizeCypherIdentifier(projectId, "project");
-  const tenantLabel = `User_${safeUserId}_Project_${safeProjectId}`;
+  const tenantLabel = buildTenantLabel(userId, projectId);
 
   const model = getGeminiLLM({ temperature: 0 });
   const structuredModel = model.withStructuredOutput(GraphExtractionSchema);

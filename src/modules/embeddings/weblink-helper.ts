@@ -1,6 +1,6 @@
 import { Document } from "@langchain/core/documents";
 import * as cheerio from "cheerio";
-import { readImageTool } from "@/modules/tools/readImageTool";
+import { readImageTool } from "@/modules/tools/image/readImageTool";
 
 const SUPPORTED_IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
 

@@ -8,7 +8,9 @@ import passport from "@/modules/auth/passport";
 import authRouter from "@/modules/routes/auth.routes";
 import projectRouter from "@/modules/routes/project.routes";
 import docRouter from "@/modules/routes/doc.routes";
+import chatRouter from "@/modules/routes/chat.routes";
 import { redis } from "@/redis";
+import { initAgenda } from "@/modules/background-jobs";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -45,6 +47,7 @@ app.use(passport.session());
 app.use("/auth", authRouter);
 app.use("/projects", projectRouter);
 app.use("/docs", docRouter);
+app.use("/chat", chatRouter);
 
 app.get("/", async (_req: Request, res: Response) => {
   res.json({ message: "server is up" });
@@ -52,6 +55,11 @@ app.get("/", async (_req: Request, res: Response) => {
 
 async function bootstrap() {
   await dbConnection();
+  try {
+    await initAgenda();
+  } catch (error) {
+    console.error("Agenda initialization failed:", error);
+  }
   try {
     await redis.connect();
   } catch (error) {

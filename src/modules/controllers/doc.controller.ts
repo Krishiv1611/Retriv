@@ -4,15 +4,15 @@ import path from "node:path";
 import { isValidObjectId, type Types } from "mongoose";
 import Doc from "@/models/docSchema";
 import { getProjectById } from "@/modules/controllers/project.controller";
+import { getAgenda } from "@/modules/background-jobs";
 import {
-  loadRawDocument,
-  loadweb,
-} from "@/modules/document-loaders/document-loader";
-import {
-  deleteDocumentChunks,
-  multimodalEmbeddingPipeline,
-} from "@/modules/embeddings/multi-model-embedding";
-import { generateKnowledgeGraph } from "@/modules/ingestion/knowledge-graph/generateKN";
+  DOC_EMBEDDING_JOB,
+  DOC_WEB_EMBEDDING_JOB,
+  type DocEmbeddingJobData,
+  type DocWebEmbeddingJobData,
+} from "@/modules/background-jobs/runJobs";
+import { loadweb } from "@/modules/document-loaders/document-loader";
+import { deleteDocumentChunks } from "@/modules/embeddings/multi-model-embedding";
 
 export interface CreateDocInput {
   fileName: string;
@@ -101,6 +101,8 @@ async function handleDocumentUpload(
   next: NextFunction,
   expectedExtensions: Set<string>
 ) {
+  let queuedForBackground = false;
+
   try {
     const userId = req.user?._id;
     if (!userId) {
@@ -128,7 +130,6 @@ async function handleDocumentUpload(
       return res.status(404).json({ message: "Project not found" });
     }
 
-    const rawDocs = await loadRawDocument(req.file.path);
     const doc = await createDoc({
       fileName: req.file.originalname,
       userId,
@@ -136,34 +137,30 @@ async function handleDocumentUpload(
     });
 
     try {
-      const [embeddingStats, graphStats] = await Promise.all([
-        multimodalEmbeddingPipeline({
-          allDocs: rawDocs,
-          userId: userId.toString(),
-          projectId,
-          docId: doc._id.toString(),
-          filePath: req.file.path,
-        }),
-        generateKnowledgeGraph({
-          rawDocs,
-          userId: userId.toString(),
-          projectId,
-          docId: doc._id.toString(),
-        }),
-      ]);
+      const agenda = getAgenda();
+      const job = await agenda.now<DocEmbeddingJobData>(DOC_EMBEDDING_JOB, {
+        filePath: req.file.path,
+        userId: userId.toString(),
+        projectId,
+        docId: doc._id.toString(),
+      });
+      queuedForBackground = true;
 
-      return res.status(201).json({ doc, ...embeddingStats, graphStats });
-    } catch (ingestionError) {
-      await deleteDocumentChunks(doc._id.toString(), userId.toString()).catch(
-        () => undefined
-      );
+      return res.status(202).json({
+        doc,
+        jobId: job.attrs._id?.toString(),
+        status: "queued",
+      });
+    } catch (queueError) {
       await deleteDoc(doc._id, userId).catch(() => undefined);
-      throw ingestionError;
+      throw queueError;
     }
   } catch (error) {
     next(error);
   } finally {
-    await removeTempFile(req.file?.path);
+    if (!queuedForBackground) {
+      await removeTempFile(req.file?.path);
+    }
   }
 }
 
@@ -228,29 +225,29 @@ export async function createDocumentWebLink(
     });
 
     try {
-      const [embeddingStats, graphStats] = await Promise.all([
-        multimodalEmbeddingPipeline({
-          allDocs: rawDocs,
+      const agenda = getAgenda();
+      const job = await agenda.now<DocWebEmbeddingJobData>(
+        DOC_WEB_EMBEDDING_JOB,
+        {
+          url: parsedUrl.toString(),
           userId: userId.toString(),
           projectId,
           docId: doc._id.toString(),
-          sourceUrl: parsedUrl.toString(),
-        }),
-        generateKnowledgeGraph({
-          rawDocs,
-          userId: userId.toString(),
-          projectId,
-          docId: doc._id.toString(),
-        }),
-      ]);
-
-      return res.status(201).json({ doc, ...embeddingStats, graphStats });
-    } catch (ingestionError) {
-      await deleteDocumentChunks(doc._id.toString(), userId.toString()).catch(
-        () => undefined
+          docArray: rawDocs.map((d) => ({
+            pageContent: d.pageContent,
+            metadata: d.metadata,
+          })),
+        }
       );
+
+      return res.status(202).json({
+        doc,
+        jobId: job.attrs._id?.toString(),
+        status: "queued",
+      });
+    } catch (queueError) {
       await deleteDoc(doc._id, userId).catch(() => undefined);
-      throw ingestionError;
+      throw queueError;
     }
   } catch (error) {
     next(error);
