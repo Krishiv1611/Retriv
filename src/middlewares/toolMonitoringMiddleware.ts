@@ -1,0 +1,72 @@
+import { createMiddleware } from "langchain";
+import { ToolMessage } from "@langchain/core/messages";
+import { isGraphInterrupt } from "@langchain/langgraph";
+import { retrieveGraphContextTool } from "@/modules/tools/search/searchGraphTool";
+import { semanticSearchTool } from "@/modules/tools/search/semanticSearchTool";
+
+interface ToolMonitor {
+  label: string;
+  getInput: (args: Record<string, unknown>) => unknown;
+  countResults: (content: string) => number;
+}
+
+// Every tool used by the RagAgent. Add new tools here to monitor them.
+const toolMonitors: Record<string, ToolMonitor> = {
+  [semanticSearchTool.name]: {
+    label: "Semantic Search",
+    getInput: (args) => args.query,
+    // each passage starts with a header like: [Document 1 | Source: ...]
+    countResults: (content) => content.match(/^\[Document \d+ \|/gm)?.length ?? 0,
+  },
+  [retrieveGraphContextTool.name]: {
+    label: "Graph Search",
+    getInput: (args) => args.searchKeywords,
+    // one entity or relationship per line, or a single "No ... found" message
+    countResults: (content) =>
+      /^No .*found/.test(content) ? 0 : content.split("\n").length,
+  },
+};
+
+export const toolMonitoringMiddleware = createMiddleware({
+  name: "ToolMonitoringMiddleware",
+  wrapToolCall: async (request, handler) => {
+    const { name, args, id } = request.toolCall;
+    const monitor = toolMonitors[name];
+    const label = monitor?.label ?? name;
+    const startTime = Date.now();
+
+    console.log(
+      `[Tool Invoked] ${label}`,
+      JSON.stringify(monitor ? monitor.getInput(args) : args)
+    );
+
+    try {
+      const result = await handler(request);
+      const durationMs = Date.now() - startTime;
+      const results =
+        monitor && ToolMessage.isInstance(result)
+          ? ` - ${monitor.countResults(result.text)} results`
+          : "";
+
+      console.log(`[Tool Completed] ${label} (${durationMs}ms)${results}`);
+      return result;
+    } catch (error) {
+      // the user stopped the answer, or the graph paused: these must go through
+      if (request.runtime.signal?.aborted || isGraphInterrupt(error)) {
+        throw error;
+      }
+
+      const durationMs = Date.now() - startTime;
+      console.error(`[Tool Error] ${label} failed after ${durationMs}ms:`, error);
+
+      // Throwing here would stop the whole answer. Tell the model instead,
+      // so it can fix its input or use the other tool.
+      return new ToolMessage({
+        name,
+        tool_call_id: id ?? "",
+        status: "error",
+        content: `${name} failed: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  },
+});

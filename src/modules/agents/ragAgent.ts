@@ -1,6 +1,7 @@
 import { createAgent } from "langchain";
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
+import { toolMonitoringMiddleware } from "@/middlewares/toolMonitoringMiddleware";
 import { getGeminiLLM } from "@/modules/llm";
 import { retrieveGraphContextTool } from "@/modules/tools/search/searchGraphTool";
 import { semanticSearchTool } from "@/modules/tools/search/semanticSearchTool";
@@ -54,6 +55,7 @@ export async function RagAgent(
     model,
     tools: [semanticSearchTool, retrieveGraphContextTool],
     systemPrompt,
+    middleware: [toolMonitoringMiddleware],
   });
 
   const stream = await agent.stream(
