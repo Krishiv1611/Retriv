@@ -12,6 +12,8 @@ import {
   type DocWebEmbeddingJobData,
 } from "@/modules/background-jobs/runJobs";
 import { loadweb } from "@/modules/document-loaders/document-loader";
+import { getUserLLM } from "@/modules/llm";
+import { LlmUserError } from "@/modules/llm/llmError";
 import { deleteDocumentChunks } from "@/modules/embeddings/multi-model-embedding";
 
 export interface CreateDocInput {
@@ -90,6 +92,17 @@ export async function deleteDoc(
   return Doc.findOneAndDelete(filter);
 }
 
+// Without a usable key the background job would fail later without telling the user.
+async function getKeyProblem(userId: string): Promise<string | null> {
+  try {
+    await getUserLLM(userId);
+    return null;
+  } catch (error) {
+    if (error instanceof LlmUserError) return error.message;
+    throw error;
+  }
+}
+
 async function removeTempFile(filePath?: string) {
   if (!filePath) return;
   await fs.unlink(filePath).catch(() => undefined);
@@ -128,6 +141,11 @@ async function handleDocumentUpload(
     const project = await getProjectById(projectId, userId);
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
+    }
+
+    const keyProblem = await getKeyProblem(userId.toString());
+    if (keyProblem) {
+      return res.status(400).json({ message: keyProblem });
     }
 
     const doc = await createDoc({
@@ -215,6 +233,11 @@ export async function createDocumentWebLink(
     const project = await getProjectById(projectId, userId);
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
+    }
+
+    const keyProblem = await getKeyProblem(userId.toString());
+    if (keyProblem) {
+      return res.status(400).json({ message: keyProblem });
     }
 
     const rawDocs = await loadweb(parsedUrl.toString());

@@ -36,9 +36,11 @@ export async function ragAgentNode(
 ) {
   const { messages, userId, projectId } = state;
 
-  const lastHumanMessage = [...messages]
-    .reverse()
-    .find((msg) => msg._getType?.() === "human");
+  const lastHumanIndex = messages
+    .map((msg) => msg._getType?.())
+    .lastIndexOf("human");
+  const lastHumanMessage = messages[lastHumanIndex];
+  const history = messages.slice(0, Math.max(lastHumanIndex, 0));
 
   const userInput = getHumanMessageText(lastHumanMessage).trim();
   if (!userInput) {
@@ -50,7 +52,7 @@ export async function ragAgentNode(
     });
   }
 
-  const result = await RagAgent(userInput, projectId, {
+  const result = await RagAgent(userInput, projectId, history, {
     ...config,
     configurable: {
       ...config?.configurable,

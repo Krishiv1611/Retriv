@@ -17,7 +17,8 @@ function isSupportedImageUrl(imageUrl: string): boolean {
  */
 async function generateImages(
   imageUrls: string[],
-  sourceUrl: string
+  sourceUrl: string,
+  userId: string
 ): Promise<Document[]> {
   const imageSummaries: Document[] = [];
 
@@ -27,7 +28,10 @@ async function generateImages(
     }
 
     try {
-      const { success, summary } = await readImageTool.invoke({ imageUrl });
+      const { success, summary } = await readImageTool.invoke(
+        { imageUrl },
+        { configurable: { userId } }
+      );
 
       if (success && summary) {
         imageSummaries.push(
@@ -53,7 +57,10 @@ async function generateImages(
  * Scrapes images and HTML tables from an array of web page URLs,
  * summarizes supported images via readImageTool, and returns LangChain Documents.
  */
-export async function loadImagesAndTablesFromWebPages(urls: string[]): Promise<{
+export async function loadImagesAndTablesFromWebPages(
+  urls: string[],
+  userId: string
+): Promise<{
   imageSummaries: Document[];
   tables: Document[];
 }> {
@@ -87,7 +94,8 @@ export async function loadImagesAndTablesFromWebPages(urls: string[]): Promise<{
 
       const summaries = await generateImages(
         Array.from(imageUrlSet),
-        pageUrl
+        pageUrl,
+        userId
       );
       allImageSummaries.push(...summaries);
 

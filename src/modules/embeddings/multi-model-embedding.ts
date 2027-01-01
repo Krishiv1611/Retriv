@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { Document } from "@langchain/core/documents";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import ParentChunk from "@/models/parentChunkSchema";
-import { createGeminiEmbeddings } from "@/modules/embeddings";
 import { loadPdfDocsWithImagesAndTables } from "@/modules/embeddings/pdf-helper";
 import { loadImagesAndTablesFromWebPages } from "@/modules/embeddings/weblink-helper";
 import { initPGVector } from "@/modules/ingestion/pgvector";
+import { getUserEmbeddings } from "@/modules/llm";
 
 interface ChunkMetadataProps {
   userId: string;
@@ -125,16 +125,17 @@ export async function multimodalEmbeddingPipeline(props: {
   const extractedDocs: Document<Record<string, any>>[] = [];
   if (filePath && filePath.toLowerCase().endsWith(".pdf")) {
     const { imageSummaries, documentTables } =
-      await loadPdfDocsWithImagesAndTables({ filePath });
+      await loadPdfDocsWithImagesAndTables({ filePath, userId });
     extractedDocs.push(...imageSummaries, ...documentTables);
   }
   if (
     sourceUrl &&
     (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))
   ) {
-    const { imageSummaries, tables } = await loadImagesAndTablesFromWebPages([
-      sourceUrl,
-    ]);
+    const { imageSummaries, tables } = await loadImagesAndTablesFromWebPages(
+      [sourceUrl],
+      userId
+    );
     extractedDocs.push(...imageSummaries, ...tables);
   }
 
@@ -155,9 +156,12 @@ export async function multimodalEmbeddingPipeline(props: {
 
   try {
     if (childVectorsToStore.length > 0) {
-      const embeddings = createGeminiEmbeddings();
-      const vectorStore = await initPGVector(embeddings);
-      await vectorStore.addDocuments(childVectorsToStore);
+      const embeddings = await getUserEmbeddings(userId);
+      const vectors = await embeddings.embedDocuments(
+        childVectorsToStore.map((doc) => doc.pageContent)
+      );
+      const vectorStore = await initPGVector();
+      await vectorStore.addVectors(vectors, childVectorsToStore);
     }
   } catch (error) {
     await ParentChunk.deleteMany({ docId }).catch(() => undefined);
@@ -194,8 +198,7 @@ export async function fetchParentChunksByIds(
 }
 
 export async function deleteDocumentChunks(docId: string, userId: string) {
-  const embeddings = createGeminiEmbeddings();
-  const vectorStore = await initPGVector(embeddings);
+  const vectorStore = await initPGVector();
 
   await vectorStore.delete({ filter: { docId, userId } });
   await ParentChunk.deleteMany({ docId, userId });

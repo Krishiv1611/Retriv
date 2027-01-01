@@ -239,11 +239,12 @@ async function extractImagesFromPage(
  */
 export async function loadPdfDocsWithImagesAndTables(props: {
   filePath: string;
+  userId: string;
 }): Promise<{
   imageSummaries: Document[];
   documentTables: Document[];
 }> {
-  const { filePath } = props;
+  const { filePath, userId } = props;
   const pdfName = path.basename(filePath);
 
   const outputDir = path.join(process.cwd(), "public", "extracted_pdf_assets");
@@ -286,9 +287,10 @@ export async function loadPdfDocsWithImagesAndTables(props: {
 
   for (const img of allExtractedImages) {
     try {
-      const { success, summary } = await readImageTool.invoke({
-        imageUrl: img.imagePath,
-      });
+      const { success, summary } = await readImageTool.invoke(
+        { imageUrl: img.imagePath },
+        { configurable: { userId } }
+      );
 
       if (success && summary) {
         imageSummaries.push(

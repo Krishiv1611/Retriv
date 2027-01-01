@@ -13,6 +13,11 @@ import {
   getDocsByProjectHandler,
   updateDocHandler,
 } from "@/modules/controllers/doc.controller";
+import {
+  createStudyGuideHandler,
+  createSummaryHandler,
+  createVisualGraphHandler,
+} from "@/modules/controllers/report.controller";
 
 export const uploadDir = path.join(process.cwd(), "public", "uploads");
 
@@ -71,6 +76,10 @@ router.get("/project/:projectId", getDocsByProjectHandler);
 router.get("/:docId", getDocByIdHandler);
 router.patch("/:docId", updateDocHandler);
 router.delete("/:docId", deleteDocHandler);
+
+router.post("/:docId/summary", createSummaryHandler);
+router.post("/:docId/study-guide", createStudyGuideHandler);
+router.post("/:docId/visual-graph", createVisualGraphHandler);
 
 router.use(
   (err: unknown, _req: Request, res: Response, next: NextFunction) => {

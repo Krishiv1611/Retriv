@@ -9,7 +9,11 @@ import {
   sanitizeCypherIdentifier,
 } from "@/modules/ingestion/knowledge-graph";
 import { knGraphPrompt } from "@/modules/ingestion/knowledge-graph/prompt";
-import { getGeminiLLM } from "@/modules/llm";
+import { getUserLLM } from "@/modules/llm";
+import { getStructuredMethod } from "@/modules/llm/providers";
+
+// Every chunk is one call to the AI provider
+const GRAPH_CHUNK_SIZE = 10000;
 
 export const GraphExtractionSchema = z.object({
   nodes: z
@@ -62,15 +66,20 @@ export async function generateKnowledgeGraph({
 
   const tenantLabel = buildTenantLabel(userId, projectId);
 
-  const model = getGeminiLLM({ temperature: 0 });
-  const structuredModel = model.withStructuredOutput(GraphExtractionSchema);
+  const model = await getUserLLM(userId, { temperature: 0 });
+  const structuredModel = model.withStructuredOutput(GraphExtractionSchema, {
+    method: getStructuredMethod(model),
+  });
 
   const splitter = new RecursiveCharacterTextSplitter({
-    chunkSize: 1500,
+    chunkSize: GRAPH_CHUNK_SIZE,
     chunkOverlap: 200,
   });
 
-  const chunks = await splitter.splitDocuments(rawDocs);
+  // PDF pages are joined first, or every page would need its own call
+  const chunks = await splitter.createDocuments([
+    rawDocs.map((doc) => doc.pageContent).join("\n\n"),
+  ]);
 
   let nodesMerged = 0;
   let relationshipsMerged = 0;

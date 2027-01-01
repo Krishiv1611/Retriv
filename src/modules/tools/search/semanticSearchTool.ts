@@ -2,6 +2,7 @@ import type { RunnableConfig } from "@langchain/core/runnables";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { semanticSearchPipeline } from "@/modules/rag-engine/query/semantic-search-pipeline";
+import { saveSearchResults } from "@/modules/tools/fs/searchResultFiles";
 import { formatDocumentsAsString } from "@/utils/formatDocToString";
 
 export const semanticSearchTool = tool(
@@ -26,12 +27,17 @@ export const semanticSearchTool = tool(
       ...vectorData.imageSummaries,
     ];
 
-    return formatDocumentsAsString(combined);
+    return saveSearchResults({
+      query,
+      content: formatDocumentsAsString(combined),
+      count: combined.length,
+      config,
+    });
   },
   {
     name: "semantic_search",
     description:
-      "Performs semantic search across the project's indexed documents and image summaries, returning the most relevant parent passages and visual descriptions.",
+      "Performs semantic search across the project's indexed documents and image summaries. The most relevant passages and visual descriptions are saved to a file, and the file name is returned.",
     schema: z.object({
       query: z
         .string()

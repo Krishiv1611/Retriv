@@ -11,12 +11,12 @@ export interface ChatWithRetryInput extends ChatRequest {
  * (which already performs exponential-backoff retries via `createGraphStreamWithRetry`).
  */
 export function chatWithRetry(input: ChatWithRetryInput): EventEmitter {
-  const { userId, projectId, message, config } = input;
+  const { userId, projectId, message, history, config } = input;
   const resultStream = new EventEmitter();
 
   queueMicrotask(async () => {
     try {
-      for await (const chunk of streamChat({ userId, projectId, message }, config)) {
+      for await (const chunk of streamChat({ userId, projectId, message, history }, config)) {
         resultStream.emit("data", chunk);
       }
       resultStream.emit("end");

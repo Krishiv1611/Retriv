@@ -44,7 +44,8 @@ async function runIngestionWithRollback(props: {
   const { rawDocs, userId, projectId, docId, filePath, sourceUrl } = props;
 
   try {
-    await Promise.all([
+    // Wait for both to finish, so a rollback never runs while one is still saving
+    const results = await Promise.allSettled([
       multimodalEmbeddingPipeline({
         allDocs: rawDocs,
         userId,
@@ -60,6 +61,9 @@ async function runIngestionWithRollback(props: {
         docId,
       }),
     ]);
+
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   } catch (error) {
     await deleteDocumentChunks(docId, userId).catch(() => undefined);
     await Doc.findOneAndDelete({ _id: docId, userId }).catch(() => undefined);

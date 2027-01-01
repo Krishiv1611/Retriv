@@ -1,6 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import { isValidObjectId, type Types } from "mongoose";
 import Chat from "@/models/chatSchema";
+import {
+  MAX_HISTORY_MESSAGES,
+  type HistoryMessage,
+} from "@/modules/chat/chatHistory";
 import { streamChat } from "@/modules/chat/chatService";
 import { getProjectById } from "@/modules/controllers/project.controller";
 
@@ -29,6 +33,19 @@ export async function getChatsByProject(
   userId: string | Types.ObjectId
 ) {
   return Chat.find({ projectId, userId }).sort({ createdAt: 1 });
+}
+
+// The last messages of the conversation, oldest first.
+export async function getRecentChats(
+  projectId: string | Types.ObjectId,
+  userId: string | Types.ObjectId
+) {
+  const chats = await Chat.find({ projectId, userId })
+    .sort({ createdAt: -1 })
+    .limit(MAX_HISTORY_MESSAGES)
+    .select("role content")
+    .lean<HistoryMessage[]>();
+  return chats.reverse();
 }
 
 export async function deleteChatsByProject(
@@ -72,6 +89,8 @@ export async function sendChatMessageHandler(
     }
 
     const trimmedMessage = message.trim();
+    // loaded first, so the new question is not part of its own history
+    const history = await getRecentChats(projectId, userId);
     const userMessage = await createChatMessage({
       userId,
       projectId,
@@ -100,6 +119,7 @@ export async function sendChatMessageHandler(
         userId: userId.toString(),
         projectId,
         message: trimmedMessage,
+        history,
       },
       { signal: abortController.signal }
     )) {

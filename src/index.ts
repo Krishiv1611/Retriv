@@ -9,6 +9,7 @@ import authRouter from "@/modules/routes/auth.routes";
 import projectRouter from "@/modules/routes/project.routes";
 import docRouter from "@/modules/routes/doc.routes";
 import chatRouter from "@/modules/routes/chat.routes";
+import llmSettingRouter from "@/modules/routes/llmSetting.routes";
 import { redis } from "@/redis";
 import { initAgenda } from "@/modules/background-jobs";
 
@@ -48,6 +49,7 @@ app.use("/auth", authRouter);
 app.use("/projects", projectRouter);
 app.use("/docs", docRouter);
 app.use("/chat", chatRouter);
+app.use("/settings", llmSettingRouter);
 
 app.get("/", async (_req: Request, res: Response) => {
   res.json({ message: "server is up" });
@@ -60,11 +62,10 @@ async function bootstrap() {
   } catch (error) {
     console.error("Agenda initialization failed:", error);
   }
-  try {
-    await redis.connect();
-  } catch (error) {
+  // Not awaited: Redis is only a cache, and connect() keeps retrying until it works
+  redis.connect().catch((error) => {
     console.error("Redis connection failed, continuing without cache:", error);
-  }
+  });
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });

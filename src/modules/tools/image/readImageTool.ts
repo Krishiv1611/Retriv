@@ -1,9 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { RunnableConfig } from "@langchain/core/runnables";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { HumanMessage } from "@langchain/core/messages";
-import { getGeminiLLM } from "@/modules/llm";
+import { getUserLLM } from "@/modules/llm";
 
 const SUPPORTED_MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -73,9 +74,13 @@ function extractTextFromResponse(content: unknown): string {
 }
 
 export const readImageTool = tool(
-  async ({ imageUrl }: { imageUrl: string }) => {
+  async ({ imageUrl }: { imageUrl: string }, config?: RunnableConfig) => {
     try {
-      const model = getGeminiLLM();
+      const userId = config?.configurable?.userId as string | undefined;
+      if (!userId) {
+        throw new Error("read_image_tool requires configurable.userId.");
+      }
+      const model = await getUserLLM(userId);
 
       const isHttpUrl =
         imageUrl.startsWith("http://") || imageUrl.startsWith("https://");

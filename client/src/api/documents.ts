@@ -36,8 +36,7 @@ export function deleteDocument(docId: string) {
   return makeHttpReq('DELETE', `/docs/${docId}`)
 }
 
-// The backend doesn't have these 3 endpoints yet (video 3:29:05 onwards).
-// Each one should generate the report and save it on the document.
+// each one generates the report and saves it on the document
 const reportEndpoints: Record<ReportType, string> = {
   summary: 'summary',
   studyGuide: 'study-guide',

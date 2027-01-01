@@ -23,6 +23,15 @@ export type DocumentType = {
 
 export type ReportType = 'summary' | 'studyGuide' | 'visualGraph'
 
+export type LlmProviderType = 'gemini' | 'openai' | 'anthropic' | 'groq' | 'openrouter'
+
+export type LlmSettingType = {
+  provider: LlmProviderType
+  model: string
+  complexModel: string
+  keyHint: string
+}
+
 export type MessageType = {
   _id: string
   role: 'user' | 'assistant'

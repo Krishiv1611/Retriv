@@ -1,13 +1,26 @@
 import { createMiddleware } from "langchain";
 import { ToolMessage } from "@langchain/core/messages";
 import { isGraphInterrupt } from "@langchain/langgraph";
+import {
+  delete_file,
+  edit_file,
+  grep,
+  ls,
+  readFile,
+  write_file,
+} from "@/modules/tools/fs/fsTool";
 import { retrieveGraphContextTool } from "@/modules/tools/search/searchGraphTool";
 import { semanticSearchTool } from "@/modules/tools/search/semanticSearchTool";
 
 interface ToolMonitor {
   label: string;
   getInput: (args: Record<string, unknown>) => unknown;
-  countResults: (content: string) => number;
+  countResults?: (content: string) => number;
+}
+
+// search tools reply with: Saved 6 results for ... or Found 6 results for ...
+function countSearchResults(content: string): number {
+  return Number(content.match(/^(?:Saved|Found) (\d+) results/)?.[1] ?? 0);
 }
 
 // Every tool used by the RagAgent. Add new tools here to monitor them.
@@ -15,16 +28,20 @@ const toolMonitors: Record<string, ToolMonitor> = {
   [semanticSearchTool.name]: {
     label: "Semantic Search",
     getInput: (args) => args.query,
-    // each passage starts with a header like: [Document 1 | Source: ...]
-    countResults: (content) => content.match(/^\[Document \d+ \|/gm)?.length ?? 0,
+    countResults: countSearchResults,
   },
   [retrieveGraphContextTool.name]: {
     label: "Graph Search",
     getInput: (args) => args.searchKeywords,
-    // one entity or relationship per line, or a single "No ... found" message
-    countResults: (content) =>
-      /^No .*found/.test(content) ? 0 : content.split("\n").length,
+    countResults: countSearchResults,
   },
+  // file tools log only the file name, never the file's content
+  [readFile.name]: { label: "Read File", getInput: (args) => args.filename },
+  [write_file.name]: { label: "Write File", getInput: (args) => args.filename },
+  [edit_file.name]: { label: "Edit File", getInput: (args) => args.filename },
+  [delete_file.name]: { label: "Delete File", getInput: (args) => args.filename },
+  [ls.name]: { label: "List Files", getInput: (args) => args.directory ?? "." },
+  [grep.name]: { label: "Search Files", getInput: (args) => args.pattern },
 };
 
 export const toolMonitoringMiddleware = createMiddleware({
@@ -44,7 +61,7 @@ export const toolMonitoringMiddleware = createMiddleware({
       const result = await handler(request);
       const durationMs = Date.now() - startTime;
       const results =
-        monitor && ToolMessage.isInstance(result)
+        monitor?.countResults && ToolMessage.isInstance(result)
           ? ` - ${monitor.countResults(result.text)} results`
           : "";
 

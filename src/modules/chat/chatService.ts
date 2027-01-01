@@ -1,11 +1,14 @@
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
+import { toHistoryMessages, type HistoryMessage } from "@/modules/chat/chatHistory";
+import { getLlmErrorMessage } from "@/modules/llm/llmError";
 import { createGraphStreamWithRetry } from "@/modules/chat/retryGraph";
 
 export interface ChatRequest {
   userId: string;
   projectId: string;
   message: string;
+  history?: HistoryMessage[];
 }
 
 export interface ChatResponse {
@@ -37,12 +40,12 @@ export async function* streamChat(
   request: ChatRequest,
   config?: RunnableConfig
 ): AsyncGenerator<ChatResponse> {
-  const { userId, projectId, message } = request;
+  const { userId, projectId, message, history = [] } = request;
   let inThinking = false;
 
   try {
     const inputs = {
-      messages: [new HumanMessage(message)],
+      messages: [...toHistoryMessages(history), new HumanMessage(message)],
       userId,
       projectId,
     };
@@ -101,11 +104,9 @@ export async function* streamChat(
     };
   } catch (error: unknown) {
     console.error("Chat stream error:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Internal server error";
     yield {
       type: "error",
-      content: errorMessage,
+      content: getLlmErrorMessage(error),
       done: true,
     };
   }
